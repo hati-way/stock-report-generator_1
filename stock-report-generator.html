@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>AI 기업분석 리포트 생성기</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#0b0e14; --card:#13171f; --card2:#1a1f2b; --border:#252c3a;
+  --gold:#E8B84B; --gold2:#f5d07a; --bull:#22C55E; --bear:#EF4444;
+  --text:#e8ecf2; --text2:#9aa3b2;
+  --mono:'IBM Plex Mono',monospace; --sans:'Noto Sans KR',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh;}
+
+/* ── LANDING ── */
+#landing {
+  display:flex; flex-direction:column; align-items:center;
+  justify-content:center; min-height:100vh; padding:40px 24px;
+  text-align:center; position:relative; overflow:hidden;
+}
+#landing::before {
+  content:''; position:absolute; top:-200px; left:50%;
+  transform:translateX(-50%); width:700px; height:700px;
+  background:radial-gradient(circle,rgba(232,184,75,.07) 0%,transparent 65%);
+  pointer-events:none;
+}
+.logo-badge {
+  display:inline-flex; align-items:center; gap:8px;
+  font-family:var(--mono); font-size:11px; color:var(--gold);
+  background:rgba(232,184,75,.1); border:1px solid rgba(232,184,75,.3);
+  border-radius:100px; padding:6px 16px; margin-bottom:32px;
+  letter-spacing:.8px;
+}
+.logo-dot { width:6px; height:6px; border-radius:50%; background:var(--bull); animation:pulse 1.8s ease infinite; }
+@keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:.3;} }
+.main-title {
+  font-size:clamp(28px,6vw,52px); font-weight:900; line-height:1.15;
+  margin-bottom:16px; max-width:560px;
+}
+.main-title .accent { color:var(--gold); }
+.main-sub {
+  font-size:15px; color:var(--text2); margin-bottom:48px;
+  max-width:440px; line-height:1.75;
+}
+.main-sub strong { color:var(--text); }
+.input-wrap { width:100%; max-width:460px; margin-bottom:20px; }
+.input-row { display:flex; gap:10px; margin-bottom:14px; }
+.ticker-input {
+  flex:1; background:var(--card); border:1px solid var(--border);
+  border-radius:14px; padding:18px 22px; font-size:17px;
+  font-family:var(--mono); font-weight:700; color:var(--text);
+  letter-spacing:2px; text-transform:uppercase; outline:none;
+  transition:border-color .2s, box-shadow .2s;
+}
+.ticker-input::placeholder { font-weight:400; letter-spacing:0; text-transform:none; color:var(--text2); font-size:14px; }
+.ticker-input:focus { border-color:rgba(232,184,75,.5); box-shadow:0 0 0 3px rgba(232,184,75,.08); }
+.gen-btn {
+  background:var(--gold); color:#0b0e14; border:none; border-radius:14px;
+  padding:18px 26px; font-size:15px; font-weight:900; cursor:pointer;
+  font-family:var(--sans); letter-spacing:-.3px; transition:opacity .2s, transform .1s;
+  white-space:nowrap;
+}
+.gen-btn:hover:not(:disabled) { opacity:.88; }
+.gen-btn:active:not(:disabled) { transform:scale(.98); }
+.gen-btn:disabled { opacity:.45; cursor:not-allowed; }
+.chip-row { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-bottom:6px; }
+.chip-label { font-size:11px; color:var(--text2); font-family:var(--mono); width:100%; text-align:center; margin-bottom:4px; letter-spacing:.5px; }
+.chip {
+  background:var(--card); border:1px solid var(--border);
+  border-radius:8px; padding:7px 15px; font-size:12px;
+  font-family:var(--mono); color:var(--text2); cursor:pointer;
+  transition:border-color .2s, color .2s;
+}
+.chip:hover { border-color:rgba(232,184,75,.4); color:var(--gold); }
+.notice-text { font-size:11px; color:var(--text2); font-family:var(--mono); margin-top:16px; line-height:1.7; max-width:400px; }
+
+/* ── LOADING ── */
+#loading {
+  display:none; flex-direction:column; align-items:center;
+  justify-content:center; min-height:100vh; gap:28px; padding:40px;
+}
+.spinner {
+  width:64px; height:64px; border:3px solid var(--border);
+  border-top-color:var(--gold); border-radius:50%;
+  animation:spin 1s linear infinite;
+}
+@keyframes spin { to{transform:rotate(360deg);} }
+.loading-ticker { font-family:var(--mono); font-size:32px; font-weight:700; color:var(--gold); }
+.loading-status { font-size:13px; color:var(--text2); font-family:var(--mono); }
+.loading-steps { display:flex; flex-direction:column; gap:8px; max-width:320px; width:100%; margin-top:8px; }
+.step { display:flex; align-items:center; gap:12px; font-size:12px; font-family:var(--mono); color:var(--text2); padding:8px 14px; border-radius:8px; background:var(--card); border:1px solid var(--border); transition:all .3s; }
+.step.active { border-color:rgba(232,184,75,.4); color:var(--gold); }
+.step.done { border-color:rgba(34,197,94,.3); color:var(--bull); }
+.step-dot { width:7px; height:7px; border-radius:50%; background:var(--border); flex-shrink:0; transition:background .3s; }
+.step.active .step-dot { background:var(--gold); animation:pulse 1s ease infinite; }
+.step.done .step-dot { background:var(--bull); }
+
+/* ── ERROR ── */
+#error-screen {
+  display:none; flex-direction:column; align-items:center;
+  justify-content:center; min-height:100vh; gap:16px; padding:40px 24px;
+}
+.err-icon { font-size:48px; }
+.err-title { font-size:20px; font-weight:700; color:var(--bear); }
+.err-box {
+  background:var(--card); border:1px solid rgba(239,68,68,.3);
+  border-radius:12px; padding:16px; max-width:440px; width:100%;
+  font-family:var(--mono); font-size:11px; color:#ff9999;
+  line-height:1.8; white-space:pre-wrap; word-break:break-all; max-height:40vh; overflow-y:auto;
+}
+.back-btn {
+  background:transparent; border:1px solid var(--border); border-radius:10px;
+  padding:12px 28px; color:var(--text); font-size:14px; cursor:pointer;
+  transition:border-color .2s, color .2s; font-family:var(--sans);
+}
+.back-btn:hover { border-color:var(--gold); color:var(--gold); }
+
+/* ── REPORT ── */
+#report-view { display:none; }
+.report-topbar {
+  position:sticky; top:0; z-index:100;
+  background:rgba(11,14,20,.92); backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--border);
+  padding:12px 20px; display:flex; align-items:center; justify-content:space-between;
+}
+.topbar-ticker { font-family:var(--mono); font-size:14px; font-weight:700; color:var(--gold); }
+.topbar-actions { display:flex; gap:8px; }
+.topbar-btn {
+  background:var(--card); border:1px solid var(--border); border-radius:8px;
+  padding:7px 14px; font-size:12px; font-family:var(--mono); color:var(--text2);
+  cursor:pointer; transition:border-color .2s, color .2s;
+}
+.topbar-btn:hover { border-color:rgba(232,184,75,.4); color:var(--gold); }
+.report-body { max-width:480px; margin:0 auto; padding-bottom:60px; }
+
+/* ── REPORT COMPONENTS ── */
+.cover {
+  background:linear-gradient(155deg,#131d2a 0%,#0d1520 60%,#0b1018 100%);
+  padding:44px 22px 32px; border-bottom:1px solid var(--border);
+  position:relative; overflow:hidden;
+}
+.cover::before {
+  content:''; position:absolute; top:-80px; right:-80px; width:260px; height:260px;
+  background:radial-gradient(circle,rgba(232,184,75,.1) 0%,transparent 68%);
+  pointer-events:none;
+}
+.cv-exchange { font-family:var(--mono); font-size:13px; color:var(--text2); margin-bottom:5px; letter-spacing:1.5px; }
+.cv-name { font-size:28px; font-weight:900; color:var(--text); margin-bottom:6px; line-height:1.2; }
+.cv-desc { font-size:13px; color:var(--text2); margin-bottom:22px; }
+.cv-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:22px; }
+.cvm { background:rgba(255,255,255,.04); border:1px solid var(--border); border-radius:10px; padding:14px; }
+.cvm-lbl { font-size:11px; color:var(--text2); font-family:var(--mono); letter-spacing:.5px; text-transform:uppercase; margin-bottom:5px; }
+.cvm-val { font-size:20px; font-weight:700; font-family:var(--mono); color:var(--text); }
+.cvm-val.bull { color:var(--bull); }
+.cvm-val.gold { color:var(--gold); }
+.cvm-val.bear { color:var(--bear); }
+.cvm-sub { font-size:12px; color:var(--text2); font-family:var(--mono); margin-top:3px; }
+.cv-footer { display:flex; justify-content:space-between; font-size:12px; color:var(--text2); font-family:var(--mono); padding-top:18px; border-top:1px solid var(--border); }
+.disc-wrap { padding:20px 22px; background:var(--bg); border-top:1px solid var(--border); }
+.disc-box { padding:14px 16px; background:var(--card); border:1px solid var(--border); border-radius:10px; font-size:12px; color:var(--text2); line-height:1.7; }
+.disc-title { font-size:12px; font-family:var(--mono); color:var(--text2); letter-spacing:.8px; text-transform:uppercase; margin-bottom:8px; }
+.rpt-section { padding:28px 22px 0; background:var(--bg); animation:fadeUp .4s ease both; }
+@keyframes fadeUp { from{opacity:0;transform:translateY(12px);} to{opacity:1;transform:translateY(0);} }
+.rpt-section:nth-child(2){animation-delay:.05s;} .rpt-section:nth-child(3){animation-delay:.10s;}
+.rpt-section:nth-child(4){animation-delay:.15s;} .rpt-section:nth-child(5){animation-delay:.20s;}
+.rpt-section:nth-child(6){animation-delay:.25s;}
+.sec-hd { display:flex; align-items:center; gap:10px; margin-bottom:18px; }
+.sec-num { font-family:var(--mono); font-size:11px; color:var(--gold); background:rgba(232,184,75,.15); border:1px solid rgba(232,184,75,.4); padding:3px 9px; border-radius:4px; letter-spacing:.5px; font-weight:700; }
+.sec-ttl { font-size:18px; font-weight:900; color:var(--text); }
+.divider { height:1px; background:var(--border); margin:28px 22px 0; }
+.rpt-card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:18px; margin-bottom:12px; }
+.rpt-card-title { font-size:13px; font-weight:700; color:var(--text2); text-transform:uppercase; letter-spacing:.5px; margin-bottom:14px; font-family:var(--mono); }
+.hl { font-size:16px; font-weight:700; color:var(--gold); line-height:1.5; margin-bottom:14px; padding:16px 18px; background:rgba(232,184,75,.07); border-left:3px solid var(--gold); border-radius:0 10px 10px 0; }
+.pt { display:flex; gap:12px; padding:11px 0; border-bottom:1px solid var(--border); font-size:14px; line-height:1.6; }
+.pt:last-child { border-bottom:none; }
+.dot { width:7px; height:7px; border-radius:50%; background:var(--gold); margin-top:8px; flex-shrink:0; }
+.dot.r { background:var(--bear); }
+.dot.g { background:var(--bull); }
+.ins { margin-top:14px; padding:14px 16px; background:var(--card2); border:1px solid rgba(232,184,75,.2); border-radius:10px; font-size:13px; color:var(--text2); line-height:1.65; }
+.ins strong { color:var(--gold); }
+.ins-r { margin-top:12px; padding:14px 16px; background:var(--card2); border:1px solid rgba(239,68,68,.2); border-radius:10px; font-size:13px; color:var(--text2); line-height:1.65; }
+.ins-r strong { color:var(--bear); }
+.ins-g { margin-top:12px; padding:14px 16px; background:var(--card2); border:1px solid rgba(34,197,94,.2); border-radius:10px; font-size:13px; color:var(--text2); line-height:1.65; }
+.ins-g strong { color:var(--bull); }
+.sbox { background:var(--card); border:1px solid rgba(232,184,75,.25); border-radius:10px; padding:16px 18px; margin-bottom:12px; }
+.sbox-ttl { font-size:12px; font-family:var(--mono); color:var(--gold); letter-spacing:.8px; text-transform:uppercase; margin-bottom:10px; }
+.sbox-body { font-size:14px; color:var(--text2); line-height:1.65; }
+.sbox-body strong { color:var(--text); }
+.sr { display:flex; justify-content:space-between; align-items:center; padding:9px 0; border-bottom:1px solid var(--border); }
+.sr:last-child { border-bottom:none; }
+.sr-l { font-size:14px; color:var(--text2); }
+.sr-r { font-family:var(--mono); font-size:14px; font-weight:700; color:var(--text); }
+.sr-r.gold { color:var(--gold); }
+.sr-r.bull { color:var(--bull); }
+.sr-r.bear { color:var(--bear); }
+.mgrid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; }
+.mbox { background:var(--card2); border:1px solid var(--border); border-radius:10px; padding:12px 14px; }
+.mbox-l { font-size:11px; color:var(--text2); font-family:var(--mono); margin-bottom:5px; }
+.mbox-v { font-size:18px; font-weight:700; font-family:var(--mono); color:var(--text); }
+.mbox-v.gold { color:var(--gold); }
+.mbox-v.bull { color:var(--bull); }
+.mbox-v.bear { color:var(--bear); }
+.mbox-s { font-size:12px; color:var(--text2); font-family:var(--mono); margin-top:3px; }
+.rbar { margin:12px 0; }
+.rbar-lbl { display:flex; justify-content:space-between; font-size:13px; margin-bottom:6px; color:var(--text2); }
+.rbar-lbl span:last-child { font-family:var(--mono); color:var(--text); font-weight:700; }
+.rbar-track { height:9px; background:var(--border); border-radius:5px; overflow:hidden; }
+.rbar-fill { height:100%; border-radius:5px; }
+.bb-probs { display:flex; gap:12px; margin-bottom:16px; }
+.bb-p { flex:1; border-radius:12px; padding:16px; text-align:center; }
+.bb-p.bull { background:rgba(34,197,94,.08); border:1px solid rgba(34,197,94,.25); }
+.bb-p.bear { background:rgba(239,68,68,.08); border:1px solid rgba(239,68,68,.25); }
+.bb-plbl { font-size:12px; font-family:var(--mono); letter-spacing:1.5px; margin-bottom:7px; }
+.bb-p.bull .bb-plbl { color:var(--bull); }
+.bb-p.bear .bb-plbl { color:var(--bear); }
+.bb-pct { font-family:var(--mono); font-size:32px; font-weight:700; }
+.bb-p.bull .bb-pct { color:var(--bull); }
+.bb-p.bear .bb-pct { color:var(--bear); }
+.bb-bar { height:9px; background:var(--border); border-radius:5px; overflow:hidden; margin-bottom:22px; display:flex; }
+.bb-bar-b { height:100%; background:var(--bull); }
+.bb-bar-r { height:100%; background:var(--bear); flex:1; }
+.bb-sc { border:1px solid var(--border); border-radius:12px; overflow:hidden; margin-bottom:14px; }
+.bb-sch { padding:14px 16px; display:flex; justify-content:space-between; align-items:center; }
+.bb-sch.bull { background:rgba(34,197,94,.06); border-bottom:1px solid rgba(34,197,94,.15); }
+.bb-sch.bear { background:rgba(239,68,68,.06); border-bottom:1px solid rgba(239,68,68,.15); }
+.bb-sch-ttl { font-size:16px; font-weight:700; }
+.bb-sch.bull .bb-sch-ttl { color:var(--bull); }
+.bb-sch.bear .bb-sch-ttl { color:var(--bear); }
+.bb-tgt { font-family:var(--mono); font-size:14px; font-weight:700; }
+.bb-sch.bull .bb-tgt { color:var(--bull); }
+.bb-sch.bear .bb-tgt { color:var(--bear); }
+.bb-body { background:var(--card); padding:16px; }
+.bb-arg { display:flex; gap:12px; padding:10px 0; border-bottom:1px solid var(--border); font-size:13px; color:var(--text2); line-height:1.6; }
+.bb-arg:last-child { border-bottom:none; }
+.bb-num { font-family:var(--mono); font-size:12px; font-weight:700; width:20px; height:20px; border-radius:50%; display:flex; align-items:center; justify-content:center; flex-shrink:0; margin-top:2px; }
+.bull .bb-num { background:rgba(34,197,94,.15); color:var(--bull); }
+.bear .bb-num { background:rgba(239,68,68,.15); color:var(--bear); }
+.bb-arg strong { color:var(--text); }
+.mon-item { display:flex; gap:12px; padding:11px 0; border-bottom:1px solid var(--border); font-size:14px; line-height:1.6; }
+.mon-item:last-child { border-bottom:none; }
+.moat-item { padding:14px 0; border-bottom:1px solid var(--border); }
+.moat-item:last-child { border-bottom:none; }
+.moat-ttl { font-size:14px; font-weight:700; color:var(--gold); margin-bottom:5px; }
+.moat-desc { font-size:13px; color:var(--text2); line-height:1.6; }
+.ttbl { width:100%; border-collapse:collapse; margin-top:14px; font-family:var(--mono); font-size:12px; }
+.ttbl th { color:var(--text2); font-weight:500; text-align:right; padding:6px 4px; border-bottom:1px solid var(--border); }
+.ttbl th:first-child { text-align:left; }
+.ttbl td { text-align:right; padding:7px 4px; border-bottom:1px solid rgba(37,44,58,.5); color:var(--text2); }
+.ttbl td:first-child { text-align:left; font-size:11px; }
+.ttbl tr:last-child td { border-bottom:none; }
+.ttbl td.h { color:var(--text); font-weight:700; }
+.ttbl td.up { color:var(--bull); }
+.ttbl td.dn { color:var(--bear); }
+.ttbl td.g { color:var(--gold); }
+.upside-wrap { padding:16px; background:var(--card2); border:1px solid var(--border); border-radius:12px; margin-bottom:12px; }
+.upside-hd { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+.upside-lbl { font-size:13px; color:var(--text2); }
+.upside-val { font-family:var(--mono); font-size:22px; font-weight:700; color:var(--bull); }
+.upside-track { height:7px; background:var(--border); border-radius:4px; overflow:hidden; margin-bottom:10px; }
+.upside-fill { height:100%; background:var(--bull); border-radius:4px; }
+.upside-lbls { display:flex; justify-content:space-between; font-family:var(--mono); font-size:12px; color:var(--text2); }
+.rpt-footer { margin:32px 22px 0; padding:18px; background:var(--card); border:1px solid var(--border); border-radius:12px; font-size:12px; color:var(--text2); line-height:1.7; }
+.rpt-footer strong { color:var(--text2); display:block; margin-bottom:5px; }
+::-webkit-scrollbar{width:4px;}::-webkit-scrollbar-track{background:var(--bg);}::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ LANDING ═══════════════ -->
+<div id="landing">
+  <div class="logo-badge"><span class="logo-dot"></span>AI POWERED · REAL-TIME</div>
+  <h1 class="main-title">
+    AI <span class="accent">기업분석</span><br>리포트 생성기
+  </h1>
+  <p class="main-sub">
+    티커 또는 기업명 입력 → AI가 <strong>실시간으로</strong><br>
+    전문 투자 리포트를 자동 생성합니다
+  </p>
+  <div class="input-wrap">
+    <div class="input-row">
+      <input class="ticker-input" id="tickerInput" type="text"
+        placeholder="티커 or 기업명 (예: NVDA, 삼성전자)"
+        maxlength="40" autocomplete="off" spellcheck="false">
+      <button class="gen-btn" id="genBtn" onclick="startGenerate()">분석 시작</button>
+    </div>
+    <div class="chip-row">
+      <div class="chip-label">인기 종목</div>
+      <button class="chip" onclick="quickGen('NVDA')">NVDA</button>
+      <button class="chip" onclick="quickGen('AAPL')">AAPL</button>
+      <button class="chip" onclick="quickGen('MSFT')">MSFT</button>
+      <button class="chip" onclick="quickGen('AMZN')">AMZN</button>
+      <button class="chip" onclick="quickGen('META')">META</button>
+      <button class="chip" onclick="quickGen('TSLA')">TSLA</button>
+      <button class="chip" onclick="quickGen('PLTR')">PLTR</button>
+      <button class="chip" onclick="quickGen('CEG')">CEG</button>
+      <button class="chip" onclick="quickGen('MU')">MU</button>
+      <button class="chip" onclick="quickGen('BLK')">BLK</button>
+    </div>
+  </div>
+  <p class="notice-text">
+    ※ AI 학습 데이터 기반 분석 리포트입니다.<br>
+    실제 투자 결정 시 공식 자료를 반드시 확인하세요.
+  </p>
+</div>
+
+<!-- ═══════════════ LOADING ═══════════════ -->
+<div id="loading">
+  <div class="spinner"></div>
+  <div class="loading-ticker" id="loadingTicker"></div>
+  <div class="loading-status" id="loadingStatus">AI 분석 준비 중...</div>
+  <div class="loading-steps">
+    <div class="step" id="step1"><div class="step-dot"></div><span>기업 데이터 수집 중</span></div>
+    <div class="step" id="step2"><div class="step-dot"></div><span>섹터 & 사업 모델 분석</span></div>
+    <div class="step" id="step3"><div class="step-dot"></div><span>재무 & 밸류에이션 분석</span></div>
+    <div class="step" id="step4"><div class="step-dot"></div><span>Bull/Bear 시나리오 작성</span></div>
+    <div class="step" id="step5"><div class="step-dot"></div><span>리포트 최종 구성</span></div>
+  </div>
+</div>
+
+<!-- ═══════════════ ERROR ═══════════════ -->
+<div id="error-screen">
+  <div class="err-icon">⚠️</div>
+  <div class="err-title">리포트 생성 실패</div>
+  <div class="err-box" id="errBox"></div>
+  <button class="back-btn" onclick="goHome()">← 돌아가기</button>
+</div>
+
+<!-- ═══════════════ REPORT ═══════════════ -->
+<div id="report-view">
+  <div class="report-topbar">
+    <span class="topbar-ticker" id="topbarTicker"></span>
+    <div class="topbar-actions">
+      <button class="topbar-btn" onclick="goHome()">← 새 종목</button>
+    </div>
+  </div>
+  <div class="report-body" id="reportBody"></div>
+</div>
+
+<script>
+const EXAMPLES = ['NVDA','AAPL','MSFT','AMZN','META','TSLA','PLTR','CEG','MU','BLK'];
+const TODAY = new Date().toLocaleDateString('ko-KR',{year:'numeric',month:'2-digit',day:'2-digit'}).replace(/\. /g,'. ');
+
+document.getElementById('tickerInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') startGenerate();
+});
+
+function quickGen(t) {
+  document.getElementById('tickerInput').value = t;
+  startGenerate();
+}
+
+function show(id) {
+  ['landing','loading','error-screen','report-view'].forEach(i => {
+    document.getElementById(i).style.display = i === id ? (id === 'landing' ? 'flex' : id === 'loading' ? 'flex' : id === 'error-screen' ? 'flex' : 'block') : 'none';
+  });
+}
+
+function goHome() {
+  show('landing');
+  document.getElementById('tickerInput').value = '';
+}
+
+function setStep(n) {
+  for (let i = 1; i <= 5; i++) {
+    const el = document.getElementById('step' + i);
+    if (i < n) { el.className = 'step done'; }
+    else if (i === n) { el.className = 'step active'; }
+    else { el.className = 'step'; }
+  }
+}
+
+async function startGenerate() {
+  const raw = document.getElementById('tickerInput').value.trim();
+  if (!raw) return;
+
+  const ticker = raw.toUpperCase();
+  document.getElementById('genBtn').disabled = true;
+  document.getElementById('loadingTicker').textContent = ticker;
+  document.getElementById('loadingStatus').textContent = 'AI 분석 준비 중...';
+  show('loading');
+  setStep(1);
+
+  try {
+    // Step 1: 데이터 수집 (시뮬레이션)
+    await delay(600);
+    setStep(2);
+    document.getElementById('loadingStatus').textContent = '사업 모델 & 섹터 분석 중...';
+    await delay(400);
+    setStep(3);
+    document.getElementById('loadingStatus').textContent = 'AI 리포트 생성 중... (30~60초 소요)';
+
+    const html = await generateReport(ticker);
+
+    setStep(4);
+    await delay(400);
+    setStep(5);
+    await delay(300);
+
+    // 리포트 표시
+    document.getElementById('topbarTicker').textContent = ticker;
+    document.getElementById('reportBody').innerHTML = html;
+    show('report-view');
+    window.scrollTo(0, 0);
+  } catch (e) {
+    document.getElementById('errBox').textContent = e.message || String(e);
+    show('error-screen');
+  } finally {
+    document.getElementById('genBtn').disabled = false;
+  }
+}
+
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+async function generateReport(ticker) {
+  const prompt = buildPrompt(ticker);
+
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 8000,
+      messages: [{ role: 'user', content: prompt }]
+    })
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(`[API ${res.status}] ${err?.error?.message || res.statusText}`);
+  }
+
+  const data = await res.json();
+  if (data.error) throw new Error(`API 오류: ${data.error.message}`);
+
+  const raw = data.content?.find(b => b.type === 'text')?.text || '';
+  if (!raw) throw new Error('AI 응답이 비어 있습니다.');
+
+  // JSON 추출
+  const s = raw.indexOf('{'), e = raw.lastIndexOf('}');
+  if (s === -1 || e === -1) throw new Error('JSON 없음:\n' + raw.slice(0, 500));
+
+  let rpt;
+  try { rpt = JSON.parse(raw.slice(s, e + 1)); }
+  catch (err) { throw new Error('JSON 파싱 실패:\n' + raw.slice(s, s + 500)); }
+
+  return renderReport(rpt, ticker);
+}
+
+function buildPrompt(ticker) {
+  return `당신은 전문 주식 애널리스트입니다. "${ticker}" 기업에 대한 투자 분석 리포트 데이터를 JSON으로만 반환하세요.
+
+규칙:
+- JSON 외 어떤 텍스트도 포함하지 마세요 (백틱, 설명, 주석 금지)
+- 모든 텍스트는 한국어로 작성
+- text 값 내에서만 <strong> 태그 허용
+- 알 수 없는 수치는 "N/A"로 표기
+- 탐사/초기단계 기업은 isSpeculative: true로 표시
+
+반환할 JSON 구조:
+{
+  "ticker": "티커",
+  "exchange": "거래소 (예: NASDAQ, NYSE, KOSPI, KOSDAQ)",
+  "companyName": "회사명 (한국어 포함)",
+  "shortDesc": "사업 한줄 설명 (15자 이내)",
+  "currentPrice": "현재가 (예: $164.05 또는 43,450원)",
+  "targetPrice": "목표가 (컨센서스)",
+  "upsidePct": "업사이드 (예: +31.7%)",
+  "marketCap": "시총 (예: $116B 또는 1.54조원)",
+  "bullProb": 65,
+  "bearProb": 35,
+  "isSpeculative": false,
+  "sectorTitle": "섹터 화두 제목",
+  "sectorBody": "섹터 환경 설명 2~3문장. <strong>강조</strong> 사용 가능",
+  "headline": "핵심 투자 포인트 한 줄",
+  "facts": [
+    {"type": "neutral", "text": "팩트 1 — <strong>숫자</strong> 포함"},
+    {"type": "neutral", "text": "팩트 2"},
+    {"type": "neutral", "text": "팩트 3"},
+    {"type": "bull", "text": "강세 포인트"},
+    {"type": "bear", "text": "리스크"}
+  ],
+  "segments": [
+    {"name": "부문명", "desc": "설명", "pct": 50, "color": "gold"},
+    {"name": "부문명", "desc": "설명", "pct": 30, "color": "green"},
+    {"name": "부문명", "desc": "설명", "pct": 20, "color": "blue"}
+  ],
+  "bizInsight": "비즈니스 구조 핵심 논리 1~2문장",
+  "keyMetrics": [
+    {"label": "지표명", "value": "값", "cls": "bull"},
+    {"label": "지표명", "value": "값", "cls": "gold"},
+    {"label": "지표명", "value": "값", "cls": ""},
+    {"label": "지표명", "value": "값", "cls": "bear"}
+  ],
+  "moat": [
+    {"title": "해자 1", "desc": "설명"},
+    {"title": "해자 2", "desc": "설명"},
+    {"title": "해자 3", "desc": "설명"}
+  ],
+  "financials": {
+    "years": ["2021","2022","2023","2024","2025"],
+    "rows": [
+      {"label": "매출($B 또는 억원)", "values": ["v","v","v","v","v"], "highlights": [null,null,null,null,"h"]},
+      {"label": "매출성장률", "values": ["+x%","+x%","+x%","+x%","+x%"], "highlights": [null,null,null,null,null]},
+      {"label": "영업이익률", "values": ["x%","x%","x%","x%","x%"], "highlights": [null,null,null,"up","up"]},
+      {"label": "EPS", "values": ["v","v","v","v","v"], "highlights": [null,null,null,null,"g"]}
+    ]
+  },
+  "finInsight": "재무 분석 1~2문장",
+  "finRisk": "재무 리스크 1문장",
+  "keyNums": [
+    {"label": "EPS/주요지표", "value": "값", "sub": "설명", "cls": "gold"},
+    {"label": "FCF/현금", "value": "값", "sub": "설명", "cls": "bull"},
+    {"label": "배당/수익률", "value": "값", "sub": "설명", "cls": ""},
+    {"label": "부채비율/기타", "value": "값", "sub": "설명", "cls": ""}
+  ],
+  "upsideFill": 30,
+  "peers": [
+    {"ticker": "${ticker}★", "fwdPE": "값", "evEbitda": "값", "growth": "성장률", "focus": true, "cheap": true},
+    {"ticker": "경쟁사1", "fwdPE": "값", "evEbitda": "값", "growth": "성장률", "focus": false, "cheap": false},
+    {"ticker": "경쟁사2", "fwdPE": "값", "evEbitda": "값", "growth": "성장률", "focus": false, "cheap": false}
+  ],
+  "valInsight": "밸류에이션 분석 2~3문장",
+  "bullTarget": "Bull 목표가 (예: $240~260 또는 +30~50%)",
+  "bearTarget": "Bear 하방 (예: $120~140 또는 -20~30%)",
+  "bullArgs": [
+    {"title": "Bull 포인트 1", "body": "상세 설명"},
+    {"title": "Bull 포인트 2", "body": "상세 설명"},
+    {"title": "Bull 포인트 3", "body": "상세 설명"}
+  ],
+  "bearArgs": [
+    {"title": "Bear 포인트 1", "body": "상세 설명"},
+    {"title": "Bear 포인트 2", "body": "상세 설명"},
+    {"title": "Bear 포인트 3", "body": "상세 설명"}
+  ],
+  "monitoring": [
+    {"type": "bull", "text": "<strong>지표</strong> — 설명"},
+    {"type": "neutral", "text": "<strong>지표</strong> — 설명"},
+    {"type": "neutral", "text": "<strong>지표</strong> — 설명"},
+    {"type": "bear", "text": "<strong>지표</strong> — 설명"},
+    {"type": "bear", "text": "<strong>지표</strong> — 설명"}
+  ]
+}`;
+}
+
+function segColor(c) {
+  if (c === 'gold') return 'linear-gradient(90deg,#E8B84B,#f5d07a)';
+  if (c === 'green') return 'linear-gradient(90deg,#22C55E,#4ade80)';
+  if (c === 'blue') return 'linear-gradient(90deg,#60a5fa,#93c5fd)';
+  return 'linear-gradient(90deg,#EF4444,#f87171)';
+}
+
+function dot(type) {
+  const cls = type === 'bull' ? ' g' : type === 'bear' ? ' r' : '';
+  return `<div class="dot${cls}"></div>`;
+}
+
+function renderReport(r, ticker) {
+  const bullPct = r.bullProb || 60;
+  const bearPct = r.bearProb || 40;
+
+  return `
+  <!-- COVER -->
+  <div class="cover">
+    <div class="cv-exchange">${r.exchange || 'NASDAQ'}: ${r.ticker || ticker}</div>
+    <div class="cv-name">${r.companyName || ticker}</div>
+    <div class="cv-desc">${r.shortDesc || ''}</div>
+    <div class="cv-grid">
+      <div class="cvm">
+        <div class="cvm-lbl">현재가</div>
+        <div class="cvm-val">${r.currentPrice || 'N/A'}</div>
+        <div class="cvm-sub">${TODAY}</div>
+      </div>
+      <div class="cvm">
+        <div class="cvm-lbl">목표가 (컨센서스)</div>
+        <div class="cvm-val bull">${r.targetPrice || 'N/A'}</div>
+        <div class="cvm-sub">업사이드 ${r.upsidePct || 'N/A'}</div>
+      </div>
+      <div class="cvm">
+        <div class="cvm-lbl">시가총액</div>
+        <div class="cvm-val">${r.marketCap || 'N/A'}</div>
+        <div class="cvm-sub">Market Cap</div>
+      </div>
+      <div class="cvm">
+        <div class="cvm-lbl">Bull / Bear</div>
+        <div class="cvm-val gold">${bullPct} / ${bearPct}</div>
+        <div class="cvm-sub">시나리오 확률</div>
+      </div>
+    </div>
+    <div class="cv-footer">
+      <span>AI 기업분석 리포트</span>
+      <span>${TODAY}</span>
+    </div>
+  </div>
+
+  <div class="disc-wrap">
+    <div class="disc-box">
+      <div class="disc-title">Disclaimer</div>
+      본 리포트는 AI가 생성한 정보 제공 목적의 자료로, 투자 권유가 아닙니다. 투자의 최종 책임은 투자자 본인에게 있습니다.
+      ${r.isSpeculative ? '<br><strong style="color:var(--bear)">⚠️ 이 종목은 탐사/초기단계 기업으로 높은 투기적 리스크가 있습니다.</strong>' : ''}
+    </div>
+  </div>
+
+  <!-- 01. 요약 -->
+  <div class="rpt-section">
+    <div class="sec-hd"><span class="sec-num">01</span><span class="sec-ttl">요약</span></div>
+    <div class="sbox">
+      <div class="sbox-ttl">섹터 화두 — ${r.sectorTitle || ''}</div>
+      <div class="sbox-body" style="font-size:14px;color:var(--text2);line-height:1.65">${r.sectorBody || ''}</div>
+    </div>
+    <div class="hl">${r.headline || ''}</div>
+    <div class="rpt-card">
+      <div class="rpt-card-title">핵심 팩트</div>
+      ${(r.facts || []).map(f => `<div class="pt">${dot(f.type)}<div>${f.text}</div></div>`).join('')}
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- 02. 비즈니스 모델 -->
+  <div class="rpt-section">
+    <div class="sec-hd"><span class="sec-num">02</span><span class="sec-ttl">비즈니스 모델</span></div>
+    <div class="rpt-card">
+      <div class="rpt-card-title">사업 구조</div>
+      ${(r.segments || []).map(s => `
+        <div class="rbar">
+          <div class="rbar-lbl"><span>${s.name} — ${s.desc}</span><span>${s.pct}%</span></div>
+          <div class="rbar-track"><div class="rbar-fill" style="width:${s.pct}%;background:${segColor(s.color)}"></div></div>
+        </div>
+      `).join('')}
+      <div class="ins"><strong>핵심 논리:</strong> ${r.bizInsight || ''}</div>
+    </div>
+    <div class="rpt-card">
+      <div class="rpt-card-title">핵심 지표</div>
+      ${(r.keyMetrics || []).map(m => `
+        <div class="sr">
+          <div class="sr-l">${m.label}</div>
+          <div class="sr-r ${m.cls || ''}">${m.value}</div>
+        </div>
+      `).join('')}
+    </div>
+    <div class="rpt-card">
+      <div class="rpt-card-title">경제적 해자 (Moat)</div>
+      ${(r.moat || []).map(m => `
+        <div class="moat-item">
+          <div class="moat-ttl">${m.title}</div>
+          <div class="moat-desc">${m.desc}</div>
+        </div>
+      `).join('')}
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- 03. Financial -->
+  <div class="rpt-section">
+    <div class="sec-hd"><span class="sec-num">03</span><span class="sec-ttl">Financial Deep Dive</span></div>
+    <div class="rpt-card">
+      <div class="rpt-card-title">수익성 추세</div>
+      <table class="ttbl">
+        <thead><tr><th>지표</th>${(r.financials?.years || []).map(y => `<th>${y}</th>`).join('')}</tr></thead>
+        <tbody>
+          ${(r.financials?.rows || []).map(row => `
+            <tr>
+              <td>${row.label}</td>
+              ${(row.values || []).map((v, i) => `<td class="${(row.highlights || [])[i] || ''}">${v}</td>`).join('')}
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+      <div class="ins"><strong>분석:</strong> ${r.finInsight || ''}</div>
+      <div class="ins-r"><strong>리스크:</strong> ${r.finRisk || ''}</div>
+      <div class="mgrid">
+        ${(r.keyNums || []).map(n => `
+          <div class="mbox">
+            <div class="mbox-l">${n.label}</div>
+            <div class="mbox-v ${n.cls || ''}">${n.value}</div>
+            <div class="mbox-s">${n.sub}</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- 04. Valuation -->
+  <div class="rpt-section">
+    <div class="sec-hd"><span class="sec-num">04</span><span class="sec-ttl">Valuation</span></div>
+    <div class="upside-wrap">
+      <div class="upside-hd">
+        <div class="upside-lbl">애널리스트 컨센서스 목표가 업사이드</div>
+        <div class="upside-val">${r.upsidePct || 'N/A'}</div>
+      </div>
+      <div class="upside-track"><div class="upside-fill" style="width:${Math.min(r.upsideFill || 20, 100)}%"></div></div>
+      <div class="upside-lbls"><span>현재 ${r.currentPrice || ''}</span><span>목표 ${r.targetPrice || ''}</span></div>
+    </div>
+    <div class="rpt-card">
+      <div class="rpt-card-title">동종업체 비교</div>
+      <table class="ttbl">
+        <thead><tr><th>티커</th><th>Fwd P/E</th><th>EV/EBITDA</th><th>성장률</th></tr></thead>
+        <tbody>
+          ${(r.peers || []).map(p => `
+            <tr>
+              <td style="color:${p.focus ? 'var(--gold)' : 'var(--text2)'};font-weight:${p.focus ? '700' : '400'}">${p.ticker}</td>
+              <td class="${p.cheap ? 'up' : 'dn'}">${p.fwdPE}</td>
+              <td class="${p.cheap ? 'up' : 'dn'}">${p.evEbitda}</td>
+              <td class="g">${p.growth}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+      <div class="ins"><strong>밸류에이션 분석:</strong> ${r.valInsight || ''}</div>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- 05. Bull/Bear -->
+  <div class="rpt-section">
+    <div class="sec-hd"><span class="sec-num">05</span><span class="sec-ttl">Bull / Bear 시나리오</span></div>
+    <div class="bb-probs">
+      <div class="bb-p bull"><div class="bb-plbl">BULL</div><div class="bb-pct">${bullPct}%</div></div>
+      <div class="bb-p bear"><div class="bb-plbl">BEAR</div><div class="bb-pct">${bearPct}%</div></div>
+    </div>
+    <div class="bb-bar">
+      <div class="bb-bar-b" style="width:${bullPct}%"></div>
+      <div class="bb-bar-r"></div>
+    </div>
+    <div class="bb-sc">
+      <div class="bb-sch bull">
+        <div class="bb-sch-ttl">Bull Case</div>
+        <div class="bb-tgt">${r.bullTarget || ''}</div>
+      </div>
+      <div class="bb-body bull">
+        ${(r.bullArgs || []).map((a, i) => `
+          <div class="bb-arg">
+            <div class="bb-num">${i + 1}</div>
+            <div><strong>${a.title}</strong><br>${a.body}</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+    <div class="bb-sc">
+      <div class="bb-sch bear">
+        <div class="bb-sch-ttl">Bear Case</div>
+        <div class="bb-tgt">${r.bearTarget || ''}</div>
+      </div>
+      <div class="bb-body bear">
+        ${(r.bearArgs || []).map((a, i) => `
+          <div class="bb-arg">
+            <div class="bb-num">${i + 1}</div>
+            <div><strong>${a.title}</strong><br>${a.body}</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+    <div class="rpt-card">
+      <div class="rpt-card-title">핵심 모니터링 지표</div>
+      ${(r.monitoring || []).map(m => `<div class="mon-item">${dot(m.type)}<div>${m.text}</div></div>`).join('')}
+    </div>
+  </div>
+
+  <div class="rpt-footer">
+    <strong>안내</strong>
+    본 리포트는 Claude AI가 학습 데이터를 기반으로 생성했습니다. 실시간 주가·재무 수치는 AI 추정치로, 실제 투자 전 공식 자료(IR, SEC 등)를 반드시 확인하세요. | ${TODAY}
+  </div>`;
+}
+</script>
+</body>
+</html>
